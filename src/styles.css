@@ -161,7 +161,7 @@ legend { padding: 0; }
 .sky { background: #0f1829; color: #e8edf6; padding: clamp(1.5rem, 4vw, 4rem); display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; overflow: hidden; position: relative; }
 .sky .brand { color: inherit; padding: 0; }
 .sky h1 { font-size: clamp(2rem, 1.2rem + 3.2vw, 3.9rem); max-width: 13ch; line-height: 1.02; }
-.sky .big { width: min(52vw, 30rem); position: absolute; right: -4rem; top: 12%; opacity: 0.96; }
+.sky .big { width: min(44vw, 30rem, 44dvh); position: absolute; right: -2.5rem; top: 9%; }
 .sky .words { position: relative; display: grid; gap: 1rem; }
 .sky p { max-width: 40ch; color: #b9c5da; }
 .door { display: grid; align-content: center; padding: clamp(1.5rem, 4vw, 4rem); background: var(--surface); }
@@ -195,7 +195,7 @@ dialog::backdrop { background: rgb(9 15 27 / 0.55); }
   .nav .brand { justify-content: center; padding: 0 0 0.9rem; }
   .nav .brand span { display: none; }
 }
-@media (max-width: 960px) { .split { grid-template-columns: minmax(0, 1fr); } .gate { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; } .sky { min-height: 17rem; } .sky .big { width: 15rem; top: -1.5rem; right: -3rem; } .sky p { display: none; } }
+@media (max-width: 960px) { .split { grid-template-columns: minmax(0, 1fr); } .gate { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; } .sky { min-height: 17rem; } .sky .big { width: 9.5rem; top: 1.25rem; right: -2rem; } .sky p { display: none; } }
 @media (max-width: 720px) {
   .shell { display: block; }
   .main { padding: 1.1rem 1rem calc(6.5rem + env(safe-area-inset-bottom)); }
