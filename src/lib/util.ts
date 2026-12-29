@@ -28,6 +28,7 @@ export const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${
 export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 export const boardName = { cambridge: 'Cambridge', edexcel: 'Edexcel' } as const
 export const levelName = (s: Pick<Subject, 'board' | 'level'>) => (s.level === 'as-a' ? 'AS and A Level' : s.board === 'edexcel' ? 'International GCSE' : 'IGCSE')
+export const levelsName = (levels: string[]) => (levels.length > 1 ? 'IGCSE and AS or A Level' : levels[0] === 'as-a' ? 'AS and A Level' : 'IGCSE')
 export const safeName = (s: string) => s.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'file'
 export function shuffle<T>(list: readonly T[]): T[] {
   const a = [...list]
@@ -66,8 +67,3 @@ export function readFilename(name: string): { kind: 'qp' | 'ms' | 'insert' | 'ot
   }
 }
 
-/** Lit share of the real moon tonight, from 0 to 1, and whether it is growing. */
-export function moonTonight(now = Date.now()) {
-  const age = (((now - Date.UTC(2000, 0, 6, 18, 14)) / 86_400_000) % 29.530588853 + 29.530588853) % 29.530588853
-  return { lit: (1 - Math.cos((age / 29.530588853) * 2 * Math.PI)) / 2, waxing: age < 14.77 }
-}

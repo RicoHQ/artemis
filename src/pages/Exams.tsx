@@ -6,6 +6,7 @@ import { run, supabase } from '../lib/supabase'
 import type { Attempt, Exam } from '../lib/types'
 import { when } from '../lib/util'
 import { Empty, Head, Loaded } from '../ui/bits'
+import { PaperTabs } from './Papers'
 
 export default function Exams() {
   const uid = useAuth().session!.user.id
@@ -18,7 +19,8 @@ export default function Exams() {
   }, [uid])
   return (
     <div className="page">
-      <Head title="Exams" actions={<Link className="btn primary" to="/exams/new"><NotebookPen size={19} aria-hidden />Make an exam</Link>}>Build a paper from the question bank, then print it, sit it yourself or set it for a class.</Head>
+      <Head title="Papers" actions={<Link className="btn primary" to="/exams/new"><NotebookPen size={19} aria-hidden />Make an exam</Link>}>Build a paper from the question bank, then download it, sit it yourself or set it for a class.</Head>
+      <PaperTabs at="mine" />
       <Loaded state={state}>{({ exams, attempts }) => exams.length === 0
         ? <div className="panel"><Empty title="No exams yet"><p>Pick topics and a mark total, and Artemis picks questions that fit.</p><Link className="btn primary" to="/exams/new">Make an exam</Link></Empty></div>
         : <ul className="list">{exams.map((x) => {

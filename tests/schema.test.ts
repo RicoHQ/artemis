@@ -51,7 +51,7 @@ beforeAll(async () => {
 describe('signed-out and unverified visitors', () => {
   it('cannot read any table', async () => {
     const tables = (await db.query<{ t: string }>(`select tablename t from pg_tables where schemaname = 'public'`)).rows
-    expect(tables.length).toBe(21)
+    expect(tables.length).toBe(22)
     for (const { t } of tables) await expect(as('anon', `select * from public.${t}`), t).rejects.toThrow(/permission denied/)
     for (const { t } of tables.filter((x) => x.t !== 'admin_emails')) expect(await as('unverified', `select * from public.${t}`), t).toEqual([])
   })
@@ -107,6 +107,16 @@ describe('question bank', () => {
     await as('admin', `insert into public.question_variants (question_id, kind, stem) values ('q2', 'wording', 's2')`)
     expect(await as('bob', `select * from public.question_variants`)).toHaveLength(1)
     await expect(as('bob', `insert into public.question_variants (question_id, kind, stem) values ('q2', 'wording', 's3')`)).rejects.toThrow(/row-level security/)
+  })
+})
+
+describe('practice papers', () => {
+  it('can be read by verified people and changed only by the admin', async () => {
+    await as('admin', `insert into public.papers (id, family, levels, number, title, duration_min, total_marks) values ('p1', 'Physics', '{igcse}', 1, 'Paper', 30, 20)`)
+    expect(await as('ann', `select id from public.papers`)).toHaveLength(1)
+    expect(await as('unverified', `select id from public.papers`)).toEqual([])
+    await expect(as('teacher', `insert into public.papers (id, family, levels, number, title, duration_min, total_marks) values ('p2', 'x', '{igcse}', 1, 'x', 30, 20)`)).rejects.toThrow(/row-level security/)
+    expect(await as('ann', `delete from public.papers returning id`)).toEqual([])
   })
 })
 

@@ -1,4 +1,4 @@
-import { BookMarked, ExternalLink, FolderLock, Target } from 'lucide-react'
+import { BookMarked, ExternalLink, FolderLock, NotebookPen, Target } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -6,7 +6,7 @@ import { getCounts, getMastery, getSubjects, getTopics, phase, useLoad } from '.
 import { run, supabase } from '../lib/supabase'
 import type { Topic } from '../lib/types'
 import { boardName, levelName, plural } from '../lib/util'
-import { Empty, Field, Head, Loaded, Modal, Moon, useBusy, useTalk } from '../ui/bits'
+import { Empty, Field, Head, Loaded, Modal, Tally, useBusy, useTalk } from '../ui/bits'
 
 interface Ref { user_id: string; topic_id: string; book: string; pages: string }
 
@@ -33,6 +33,7 @@ export default function SubjectPage() {
           <Head title={subject.name}>{boardName[subject.board]} {subject.offered || levelName(subject)}, {subject.codes.map((c) => `${c.code}${c.label ? ` (${c.label})` : ''}`).join(', ')}</Head>
           <div className="row">
             {total > 0 && <Link className="btn primary" to={`/practice?family=${encodeURIComponent(subject.family)}&level=${subject.level}`}><Target size={19} aria-hidden />Practise</Link>}
+            {total > 0 && <Link className="btn" to={`/papers?family=${encodeURIComponent(subject.family)}&level=${subject.level}`}><NotebookPen size={19} aria-hidden />Practice papers</Link>}
             {subject.papers_url && <a className="btn" href={subject.papers_url} target="_blank" rel="noreferrer"><ExternalLink size={19} aria-hidden />Official past papers</a>}
             {subject.codes.filter((c) => c.url).map((c) => <a key={c.code} className="btn" href={c.url} target="_blank" rel="noreferrer"><ExternalLink size={19} aria-hidden />Syllabus {c.code}</a>)}
             <Link className="btn" to={`/library?subject=${subject.id}`}><FolderLock size={19} aria-hidden />My papers ({docs})</Link>
@@ -44,7 +45,7 @@ export default function SubjectPage() {
               : <ul className="list">{topics.map((t) => {
                 const ref = refs.find((r) => r.topic_id === t.id && r.user_id === uid) ?? refs.find((r) => r.topic_id === t.id)
                 return <li key={t.id} className="line">
-                  <Moon lit={phase(mastery[t.id])} size={36} label={`${Math.round(phase(mastery[t.id]) * 100)}% mastered`} />
+                  <Tally level={phase(mastery[t.id])} label={`${Math.round(phase(mastery[t.id]) * 100)}% mastered`} />
                   <Link className="grow" style={{ color: 'inherit', textDecoration: 'none' }} to={`/practice?family=${encodeURIComponent(subject.family)}&topic=${t.id}&level=${subject.level}`}>
                     <b>{t.name}</b><span className="muted small" style={{ display: 'block' }}>{plural(counts[`${t.id}:${subject.level}`] ?? 0, 'question')}{ref ? `. ${ref.book}${ref.pages ? `, p. ${ref.pages}` : ''}` : ''}</span>
                   </Link>

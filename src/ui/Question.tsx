@@ -22,7 +22,7 @@ export function Options({ options, chosen, right, onChoose, locked }: { options:
         const letter = letters[i]
         const mark = right ? (letter === right ? 'right' : letter === chosen ? 'wrong' : '') : ''
         return onChoose || chosen
-          ? <button key={letter} type="button" className={`opt ${mark}`} aria-pressed={chosen === letter} disabled={locked || !onChoose} onClick={() => onChoose?.(letter)}><b>{letter}</b><Rich text={text} />{mark && <span className="sr">{mark === 'right' ? 'Correct answer' : 'Your answer, not correct'}</span>}</button>
+          ? <button key={letter} type="button" className={`opt ${mark}`} aria-pressed={chosen === letter} disabled={locked || !onChoose} onClick={() => onChoose?.(letter)}><b>{letter}</b><Rich text={text} />{mark && <span className="verdict">{mark === 'right' ? '✓ Correct' : '✗ Your answer'}</span>}</button>
           : <div key={letter} className={`opt ${mark}`}><b>{letter}</b><Rich text={text} /></div>
       })}
     </div>

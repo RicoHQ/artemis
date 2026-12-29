@@ -77,5 +77,5 @@ export async function getMastery(): Promise<Record<string, Mastery>> {
   }
   return out
 }
-/** A topic needs several tries before its moon can be full. */
+/** From 0 to 1. A topic needs several tries before all five tally marks fill. */
 export const phase = (m?: Mastery) => (m && m.marks ? (m.won / m.marks) * Math.min(1, m.tries / 5) : 0)

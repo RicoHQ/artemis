@@ -3,7 +3,7 @@ import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './lib/auth'
 import Gate from './pages/Gate'
-import { Empty, Moon, Problem, Spinner } from './ui/bits'
+import { Empty, Logo, Problem, Spinner, useTalk } from './ui/bits'
 
 const Home = lazy(() => import('./pages/Home'))
 const Subjects = lazy(() => import('./pages/Subjects'))
@@ -11,6 +11,8 @@ const SubjectPage = lazy(() => import('./pages/Subject'))
 const Practice = lazy(() => import('./pages/Practice'))
 const Library = lazy(() => import('./pages/Library'))
 const Viewer = lazy(() => import('./pages/Viewer'))
+const Papers = lazy(() => import('./pages/Papers'))
+const PaperPage = lazy(() => import('./pages/PaperPage'))
 const Exams = lazy(() => import('./pages/Exams'))
 const Maker = lazy(() => import('./pages/Maker'))
 const ExamPage = lazy(() => import('./pages/Exam'))
@@ -22,7 +24,7 @@ const Settings = lazy(() => import('./pages/Settings'))
 
 const links = [
   ['/', 'Home', House], ['/subjects', 'Subjects', BookOpen], ['/practice', 'Practice', Target],
-  ['/library', 'Library', FolderLock], ['/exams', 'Exams', NotebookPen], ['/classes', 'Classes', GraduationCap],
+  ['/papers', 'Papers', NotebookPen], ['/library', 'Library', FolderLock], ['/classes', 'Classes', GraduationCap],
 ] as const
 
 class Guard extends Component<{ children: ReactNode; at: string }, { failed: boolean }> {
@@ -33,16 +35,23 @@ class Guard extends Component<{ children: ReactNode; at: string }, { failed: boo
 }
 
 export default function App() {
-  const { ready, session, recovering, problem } = useAuth()
+  const { ready, session, recovering, problem, isAdmin } = useAuth()
+  const { say } = useTalk()
   const { pathname } = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  // When a new release ships more content, the owner's next visit loads it for everyone.
+  useEffect(() => {
+    if (!isAdmin) return
+    void import('./lib/pack').then(({ updatePack }) => updatePack(() => say('Adding new papers and questions. Keep this page open.')))
+      .then((n) => { if (n) say(`${n} practice papers are ready`) }).catch(() => say('New papers could not be loaded. Try "Load the latest version" in Settings.', true))
+  }, [isAdmin, say])
   if (!ready) return <Spinner />
   if (!session || !session.user.email_confirmed_at || recovering) return <Gate />
   return (
     <div className="shell">
       <nav className="nav" aria-label="Main">
-        <NavLink to="/" className="brand" aria-label="Artemis home"><Moon lit={0.5} size={28} /><span>Artemis</span></NavLink>
-        {links.map(([to, text, Icon]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `item ${isActive ? 'active' : ''}`}><Icon size={21} aria-hidden />{text}</NavLink>)}
+        <NavLink to="/" className="brand" aria-label="Artemis home"><Logo /><span>Artemis</span></NavLink>
+        {links.map(([to, text, Icon]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `item ${isActive || (to === '/papers' && pathname.startsWith('/exams')) ? 'active' : ''}`}><Icon size={21} aria-hidden />{text}</NavLink>)}
         <div className="foot"><NavLink to="/settings" className={({ isActive }) => `item ${isActive ? 'active' : ''}`}><Gear size={21} aria-hidden />Settings</NavLink></div>
       </nav>
       <main className="main">
@@ -56,6 +65,8 @@ export default function App() {
               <Route path="/practice" element={<Practice />} />
               <Route path="/library" element={<Library />} />
               <Route path="/library/:id" element={<Viewer />} />
+              <Route path="/papers" element={<Papers />} />
+              <Route path="/papers/:id" element={<PaperPage />} />
               <Route path="/exams" element={<Exams />} />
               <Route path="/exams/new" element={<Maker />} />
               <Route path="/exams/:id/edit" element={<Maker />} />

@@ -1,13 +1,17 @@
 import katex from 'katex'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-export function Moon({ lit, size = 32, waxing = true, label }: { lit: number; size?: number | string; waxing?: boolean; label?: string }) {
-  const f = Math.max(0, Math.min(1, lit))
-  const k = 1 - 2 * f
+/** The Artemis mark: an arrowhead that is also an A. */
+export const Logo = ({ size = 26 }: { size?: number }) => <svg viewBox="0 0 44 44" width={size} height={size} aria-hidden style={{ flex: 'none' }}><path d="M22 0 44 44H31.5L22 23.5 12.5 44H0Z" fill="currentColor" /></svg>
+
+/** Five tally marks, like the ones used to count on paper. More are inked in as a topic gets stronger. */
+export function Tally({ level, label }: { level: number; label?: string }) {
+  const n = level <= 0 ? 0 : Math.max(1, Math.round(Math.min(1, level) * 5))
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} style={{ flex: 'none' }} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
-      <circle cx="50" cy="50" r="48" fill="var(--moon-shade)" />
-      {f > 0.01 && <path transform={waxing ? undefined : 'matrix(-1 0 0 1 100 0)'} fill="var(--moon)" d={`M50 2A48 48 0 0 1 50 98A${Math.abs(k) * 48} 48 0 0 ${k > 0 ? 0 : 1} 50 2Z`} />}
+    <svg viewBox="0 0 40 28" width="40" height="28" style={{ flex: 'none' }} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} strokeWidth="3" strokeLinecap="round">
+      {n < 5 && <line x1="3" x2="37" y1="22" y2="6" stroke="var(--line)" />}
+      {[0, 1, 2, 3].map((i) => <line key={i} x1={8 + i * 8} x2={8 + i * 8} y1="3" y2="25" stroke={i < n ? 'var(--accent)' : 'var(--line)'} />)}
+      {n === 5 && <line x1="3" x2="37" y1="22" y2="6" stroke="var(--accent)" />}
     </svg>
   )
 }

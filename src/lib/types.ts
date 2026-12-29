@@ -32,3 +32,6 @@ export interface Attempt {
 }
 export interface Mark { attempt_id: string; item_id: string; awarded: number; points: boolean[]; comment: string; source: 'auto' | 'teacher' | 'ai' }
 export interface Profile { id: string; email: string; display_name: string; wants_teacher: boolean }
+export interface PaperItem extends Body { type: QType; marks: number; question_id: string; topic: string }
+export interface PaperInfo { id: string; family: string; levels: string[]; number: number; letter: string; title: string; duration_min: number; total_marks: number; topics: string[] }
+export interface Paper extends PaperInfo { instructions: string; boundaries: Boundary[]; items: PaperItem[] }

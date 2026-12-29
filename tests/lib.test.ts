@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { splitQuestions, type PageWords } from '../src/lib/split'
-import { csv, gradeFor, isRight, moonTonight, parseNumber, presets, readFilename } from '../src/lib/util'
+import { csv, gradeFor, isRight, parseNumber, presets, readFilename } from '../src/lib/util'
 
 const page = (...words: [string, number, number][]): PageWords => ({ width: 595, height: 842, words: words.map(([text, x, y]) => ({ text, x, y })) })
 
@@ -48,10 +48,6 @@ describe('marking', () => {
     expect(gradeFor(5, presets['9 to 1'])).toBe('U')
   })
   it('protects spreadsheets from formulas in names', () => expect(csv([['=cmd()', -3, 'a,b']])).toContain(`'=cmd(),-3,"a,b"`))
-  it('knows the moon', () => {
-    expect(moonTonight(Date.UTC(2024, 0, 25, 17, 54)).lit).toBeGreaterThan(0.98)
-    expect(moonTonight(Date.UTC(2024, 3, 8, 18, 21)).lit).toBeLessThan(0.02)
-  })
 })
 
 describe('pdf library', () => {

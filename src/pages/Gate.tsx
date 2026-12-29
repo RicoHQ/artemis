@@ -2,8 +2,7 @@ import { MailCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../lib/auth'
 import { explain, siteUrl, supabase } from '../lib/supabase'
-import { moonTonight } from '../lib/util'
-import { Field, Moon } from '../ui/bits'
+import { Field, Logo, Rich } from '../ui/bits'
 
 type Mode = 'in' | 'up' | 'forgot' | 'sent' | 'reset-sent'
 
@@ -19,7 +18,6 @@ export default function Gate() {
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(
     params.get('error_description') ? { text: 'That link has expired or was already used. Sign in, or ask for a new link.', bad: true }
       : params.has('code') && !session ? { text: 'If you just confirmed your email, you can sign in now.' } : null)
-  const moon = moonTonight()
 
   const go = (m: Mode) => { setMode(m); setNote(null) }
   async function submit(e: FormEvent) {
@@ -58,13 +56,16 @@ export default function Gate() {
   const waiting = mode === 'sent' || (session && !session.user.email_confirmed_at)
   return (
     <div className="gate">
-      <section className="sky" data-theme="dark">
-        <div className="big"><SkyMoon lit={moon.lit} waxing={moon.waxing} /></div>
-        <div className="brand"><SkyMoon lit={0.5} waxing size={30} /><span>Artemis</span></div>
-        <div className="words">
-          <h1>Practise until the moon is full</h1>
-          <p>Every topic has a moon that fills as you win marks. This one shows the real moon tonight.</p>
-          <p className="small">Artemis is independent. It is not endorsed by Cambridge or Pearson.</p>
+      <section className="board">
+        <div className="brand"><Logo /><span>Artemis</span></div>
+        <h1>Practice papers with every step shown</h1>
+        <div className="sheet1" aria-label="An example question with its marks">
+          <div className="no">4</div>
+          <div className="body">
+            <Rich text={'A ball is dropped from a height of 12 m. How fast is it moving when it reaches the ground?\n\nTake $g = 9.8$ N/kg and ignore air resistance.'} />
+            <div className="work">{['$mgh = \\tfrac{1}{2}mv^2$', '$v = \\sqrt{2 \\times 9.8 \\times 12}$', '$v = 15.3$ m/s'].map((line) => <div key={line}><Rich text={line} /><b>✓ 1</b></div>)}</div>
+          </div>
+          <div className="marks" />
         </div>
       </section>
       <main className="door">
@@ -102,11 +103,8 @@ export default function Gate() {
             </div>}
           </form>
         )}
+        <p className="small muted" style={{ maxWidth: '25rem', width: '100%', margin: '2rem auto 0' }}>Artemis is independent. It is not endorsed by Cambridge or Pearson.</p>
       </main>
     </div>
   )
-}
-/** The night panel stays dark in both themes, so its moon sets its own colours. */
-function SkyMoon(props: { lit: number; waxing: boolean; size?: number }) {
-  return <span style={{ display: 'block', ['--moon' as string]: '#f0d791', ['--moon-shade' as string]: '#223049' }}><Moon size={props.size ?? '100%'} lit={props.lit} waxing={props.waxing} /></span>
 }

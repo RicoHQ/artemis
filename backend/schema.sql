@@ -75,6 +75,24 @@ create table public.question_variants (
 );
 create index question_variants_question_idx on public.question_variants (question_id);
 
+-- Ready-made practice papers. Items hold the questions, answers and steps.
+create table public.papers (
+  id text primary key,
+  family text not null,
+  levels text[] not null,
+  number int not null,
+  letter text not null default 'A',
+  title text not null check (char_length(title) <= 160),
+  duration_min int not null check (duration_min between 1 and 600),
+  total_marks int not null check (total_marks > 0),
+  instructions text not null default '',
+  boundaries jsonb not null default '[]',
+  topics jsonb not null default '[]',
+  items jsonb not null default '[]',
+  created_at timestamptz not null default now()
+);
+create index papers_family_idx on public.papers (family, number);
+
 -- Private library ----------------------------------------------------------
 create table public.documents (
   id uuid primary key default gen_random_uuid(),
@@ -510,6 +528,7 @@ alter table public.subjects enable row level security;
 alter table public.topics enable row level security;
 alter table public.questions enable row level security;
 alter table public.question_variants enable row level security;
+alter table public.papers enable row level security;
 alter table public.documents enable row level security;
 alter table public.document_questions enable row level security;
 alter table public.exams enable row level security;
@@ -561,6 +580,10 @@ create policy "manage own" on public.question_variants for all to authenticated
 create policy "admin manages" on public.question_variants for all to authenticated
   using (public.has_role('admin') and public.sees_question(question_id))
   with check (public.has_role('admin') and public.sees_question(question_id));
+
+create policy "verified read" on public.papers for select to authenticated using (public.is_verified());
+create policy "admin writes" on public.papers for all to authenticated
+  using (public.has_role('admin')) with check (public.has_role('admin'));
 
 create policy "owner only" on public.documents for all to authenticated
   using (public.is_verified() and owner_id = auth.uid())
