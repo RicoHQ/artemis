@@ -88,7 +88,7 @@ function outline(d: string): PDFOperator[] {
 interface Fonts { regular: PDFFont; bold: PDFFont; code: PDFFont; has: Set<number> }
 type Piece = { text: string; font: PDFFont } | { math: MathBox }
 interface Row { height: number; draw: (page: PDFPage, x: number, y: number) => void }
-const SYMBOLS: Record<string, string> = { '→': '\\rightarrow', '⇌': '\\rightleftharpoons', '≥': '\\ge', '≤': '\\le', '√': '\\surd', '✓': '\\checkmark', '≈': '\\approx', '≠': '\\ne', '∞': '\\infty', '∴': '\\therefore' }
+const SYMBOLS: Record<string, string> = { '→': '\\rightarrow', '←': '\\leftarrow', '≡': '\\equiv', 'ₙ': '{}_n', '⇌': '\\rightleftharpoons', '≥': '\\ge', '≤': '\\le', '√': '\\surd', '✓': '\\checkmark', '≈': '\\approx', '≠': '\\ne', '∞': '\\infty', '∴': '\\therefore' }
 const INK = rgb(0, 0, 0)
 const GREY = rgb(0.6, 0.6, 0.6)
 const MATH = 1.05
@@ -131,7 +131,14 @@ function textRows(source: string, width: number, size: number, fonts: Fonts, fon
   const parts = source.replaceAll('\\$', HIDE).split(/(```[\s\S]*?```|\$\$[\s\S]+?\$\$)/g)
   for (const part of parts) {
     if (part.startsWith('```')) {
-      for (const l of real(part.slice(3, -3)).replace(/^\n|\n$/g, '').split('\n')) rows.push({ height: size * 1.3, draw: (page, x, y) => page.drawText(l.replace(/[^\x20-\x7E]/g, '?'), { x: x + 8, y: y - size, size: size * 0.88, font: fonts.code, color: INK }) })
+      for (const l of real(part.slice(3, -3)).replace(/^\n|\n$/g, '').split('\n')) rows.push({ height: size * 1.3, draw: (page, x, y) => {
+        let at = x + 8
+        for (const bit of l.split(/([^\x20-\x7E])/g)) {
+          if (!bit) continue
+          if (/^[\x20-\x7E]/.test(bit)) { page.drawText(bit, { x: at, y: y - size, size: size * 0.88, font: fonts.code, color: INK }); at += fonts.code.widthOfTextAtSize(bit, size * 0.88) }
+          else for (const p of pieces(bit, font, fonts)) { if ('math' in p) drawMath(page, p.math, at, y - size, size * MATH); else page.drawText(p.text, { x: at, y: y - size, size, font: p.font, color: INK }); at += pieceWidth(p, size) }
+        }
+      } })
       rows.push({ height: 4, draw: () => {} })
       continue
     }

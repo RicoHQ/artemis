@@ -111,11 +111,12 @@ function Runner({ questions, variants, topics, leave }: { questions: Question[];
 }
 
 function One({ question, variants, no, saved, next }: { question: Question; variants: Variant[]; no: number; saved: (r: { awarded: number; marks: number }) => void; next: () => void }) {
-  const versions = useMemo<Body[]>(() => {
+  // Shuffled once. This component is remade for each question, so the wording must not change while it is open.
+  const [versions] = useState<Body[]>(() => {
     const base: Body = question
     // Position -1 means the person asked for original wording first.
     return variants.length && variants[0].position !== -1 ? shuffle([base, ...variants]) : [base, ...variants]
-  }, [question, variants])
+  })
   const [v, setV] = useState(0)
   const [value, setValue] = useState('')
   const [shown, setShown] = useState(false)

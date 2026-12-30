@@ -32,10 +32,10 @@ export async function all<T>(page: (from: number, to: number) => PromiseLike<{ d
 }
 
 // The catalogue rarely changes, so it is read once per visit and dropped on sign-out.
-let cache: { subjects?: Promise<Subject[]>; topics?: Promise<Topic[]>; counts?: Promise<Record<string, number>> } = {}
+let cache: { subjects?: Promise<Subject[]>; topics?: Promise<Topic[]>; counts?: Promise<Record<string, number>>; papers?: Promise<Record<string, Record<string, number>>> } = {}
 export const clearCache = () => { cache = {} }
 supabase.auth.onAuthStateChange((e) => { if (e === 'SIGNED_OUT' || e === 'SIGNED_IN') clearCache() })
-function keep<K extends keyof typeof cache>(key: K, make: () => NonNullable<(typeof cache)[K]>) {
+function keep<K extends keyof typeof cache>(key: K, make: () => NonNullable<(typeof cache)[K]>): NonNullable<(typeof cache)[K]> {
   const hit = (cache[key] ??= make()) as NonNullable<(typeof cache)[K]>
   void (hit as Promise<unknown>).catch(() => { delete cache[key] })
   return hit
@@ -47,6 +47,16 @@ export const getCounts = () => keep('counts', async () => {
   const rows = await all<{ topic_id: string; levels: string[] }>((a, b) => supabase.from('questions').select('topic_id,levels').eq('is_public', true).order('id').range(a, b))
   const out: Record<string, number> = {}
   for (const r of rows) for (const k of [r.topic_id, ...r.levels.map((l) => `${r.topic_id}:${l}`)]) out[k] = (out[k] ?? 0) + 1
+  return out
+})
+/** Number of ready-made papers per subject and level. */
+export const getPaperCounts = () => keep('papers', async () => {
+  const rows = await all<{ family: string; levels: string[] }>((a, b) => supabase.from('papers').select('family,levels').order('id').range(a, b))
+  const out: Record<string, Record<string, number>> = {}
+  for (const r of rows) for (const l of r.levels) {
+    const at = (out[r.family] ??= {})
+    at[l] = (at[l] ?? 0) + 1
+  }
   return out
 })
 export const getVariants = (ids: string[]) =>

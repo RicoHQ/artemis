@@ -32,7 +32,7 @@ export default function Library() {
   const byId = useMemo(() => new Map((state.data?.subjects ?? []).map((s) => [s.id, s])), [state.data])
 
   const upload = (files: File[]) => act(async () => {
-    const subjects = state.data?.subjects ?? []
+    const subjects = state.data?.subjects ?? (await getSubjects())
     let added = 0; const failed: string[] = []
     for (const [i, item] of files.entries()) {
       setProgress(`Uploading ${i + 1} of ${files.length}`)
