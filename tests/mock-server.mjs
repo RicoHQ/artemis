@@ -49,6 +49,7 @@ async function rest(req, url, body) {
     const order = p.get('order') ? ` order by ${p.get('order').split(',').map((o) => { const [c, d] = o.split('.'); return `${id(c)} ${d === 'desc' ? 'desc' : 'asc'}` }).join(',')}` : ''
     return (await as(uid, (tx) => tx.query(`select ${cols(p.get('select'))} from public.${id(table)}${where(p, args)}${order} limit ${Math.min(1000, Number(p.get('limit') ?? 1000))} offset ${Number(p.get('offset') ?? 0)}`, args))).rows
   }
+  if (req.method === 'HEAD') return { count: (await as(uid, (tx) => tx.query(`select count(*)::int n from public.${id(table)}${where(p, args)}`, args))).rows[0].n }
   const back = prefer.includes('return=representation') ? ` returning ${cols(p.get('select'))}` : ''
   if (req.method === 'POST') {
     const list = Array.isArray(body) ? body : [body]; const keys = [...new Set(list.flatMap(Object.keys))]
@@ -62,6 +63,7 @@ async function rest(req, url, body) {
     const set = keys.map((k) => `${id(k)} = (select r.${id(k)} from jsonb_populate_record(null::public.${id(table)}, $1::jsonb) r)`).join(',')
     return (await as(uid, (tx) => tx.query(`update public.${id(table)} set ${set}${where(p, args)}${back}`, args))).rows
   }
+  if (req.method !== 'DELETE') throw new Error(`Not supported: ${req.method}`)
   return (await as(uid, (tx) => tx.query(`delete from public.${id(table)}${where(p, args)}${back}`, args))).rows
 }
 async function auth(req, url, body) {
@@ -106,6 +108,7 @@ createServer(async (req, res) => {
     let out
     if (url.pathname.startsWith('/storage/')) out = await storage(req, url, raw)
     else { const body = raw.length ? JSON.parse(raw.toString()) : null; out = url.pathname.startsWith('/auth/') ? await auth(req, url, body) : await rest(req, url, body) }
+    if (req.method === 'HEAD') { res.writeHead(200, { ...cors, 'content-range': `0-0/${out.count}` }).end(); return }
     if (out?.data) { res.writeHead(200, { ...cors, 'content-type': out.type }).end(out.data); return }
     if (url.pathname.startsWith('/rest/') && (req.headers.accept ?? '').includes('vnd.pgrst.object')) { if (out.length !== 1) { res.writeHead(406, { ...cors, 'content-type': 'application/json' }).end(JSON.stringify({ code: 'PGRST116', details: `The result contains ${out.length} rows`, message: 'Cannot coerce the result to a single JSON object' })); return } out = out[0] }
     res.writeHead(200, { ...cors, 'content-type': 'application/json' }).end(JSON.stringify(out ?? null))

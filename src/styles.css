@@ -119,6 +119,10 @@ th { font-weight: 650; color: var(--muted); font-size: 0.92rem; white-space: now
 .spin { width: 2.25rem; height: 2.25rem; margin: 3rem auto; border-radius: 50%; border: 3px solid var(--line); border-right-color: var(--ink); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
 
+/* Right-to-left text, such as Arabic and Urdu, reads from the right. Answer options stay beside their letter. */
+.rich p { unicode-bidi: plaintext; text-align: start; }
+.opt .rich p { text-align: left; }
+textarea, input { unicode-bidi: plaintext; }
 /* Exam paper: the marks sit in the right-hand margin, as on a real paper */
 .paper { background: var(--surface); border: 1px solid var(--line); border-radius: 2px; font-family: var(--paper); font-size: 1.12rem; line-height: 1.6; }
 .q { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 3.4rem; padding: 1.5rem 0; }

@@ -23,11 +23,14 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
 
 /** The API returns at most 1,000 rows at a time, so long lists are read in pages. */
 export async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
-  const rows: T[] = []
-  for (let from = 0; ; from += 1000) {
-    const part = (await run(page(from, from + 999))) as T[]
-    rows.push(...part)
-    if (part.length < 1000) return rows
+  const get = async (n: number) => (await run(page(n * 1000, n * 1000 + 999))) as T[]
+  const rows = await get(0)
+  if (rows.length < 1000) return rows
+  // Long tables are read several pages at a time.
+  for (let n = 1; ; n += 6) {
+    const parts = await Promise.all([0, 1, 2, 3, 4, 5].map((i) => get(n + i)))
+    for (const p of parts) rows.push(...p)
+    if (parts.some((p) => p.length < 1000)) return rows
   }
 }
 

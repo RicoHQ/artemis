@@ -12,7 +12,7 @@ export async function updatePack(starting: () => void): Promise<number> {
   const { count, error } = await supabase.from('papers').select('id', { count: 'exact', head: true })
   if (error) throw error
   const last = remember()
-  if (count === counts.papers && (!last || last === version)) { remember(version); return 0 }
+  if ((count === null || count === counts.papers) && (!last || last === version)) { remember(version); return 0 }
   starting()
   await loadPack(() => {})
   remember(version)

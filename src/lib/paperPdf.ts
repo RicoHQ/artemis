@@ -8,7 +8,7 @@ import { mathjax } from 'mathjax-full/js/mathjax.js'
 import { SVG } from 'mathjax-full/js/output/svg.js'
 import {
   appendBezierCurve, closePath, concatTransformationMatrix, fill, lineTo, moveTo, PDFDocument, popGraphicsState, pushGraphicsState,
-  rgb, setFillingRgbColor, StandardFonts, type PDFFont, type PDFOperator, type PDFPage,
+  rgb, setFillingRgbColor, StandardFonts, type PDFFont, type PDFImage, type PDFOperator, type PDFPage,
 } from 'pdf-lib'
 import type { Answer, Point, QType } from './types'
 
@@ -85,7 +85,7 @@ function outline(d: string): PDFOperator[] {
 }
 
 // Text ----------------------------------------------------------------------
-interface Fonts { regular: PDFFont; bold: PDFFont; code: PDFFont; has: Set<number> }
+interface Fonts { regular: PDFFont; bold: PDFFont; code: PDFFont; has: Set<number>; image: (png: string) => { it?: PDFImage } }
 type Piece = { text: string; font: PDFFont } | { math: MathBox }
 interface Row { height: number; draw: (page: PDFPage, x: number, y: number) => void }
 const SYMBOLS: Record<string, string> = { '→': '\\rightarrow', '←': '\\leftarrow', '≡': '\\equiv', 'ₙ': '{}_n', '⇌': '\\rightleftharpoons', '≥': '\\ge', '≤': '\\le', '√': '\\surd', '✓': '\\checkmark', '≈': '\\approx', '≠': '\\ne', '∞': '\\infty', '∴': '\\therefore' }
@@ -106,6 +106,37 @@ function pieces(text: string, font: PDFFont, fonts: Fonts): Piece[] {
   return out
 }
 const pieceWidth = (p: Piece, size: number) => ('math' in p ? (p.math.width / 1000) * size * MATH : p.font.widthOfTextAtSize(p.text, size))
+
+// Other writing systems --------------------------------------------------------
+// Arabic, Hindi, Chinese, Thai and others need fonts and shaping that a PDF library does not have.
+// The browser can draw them, so those lines are drawn by the browser and placed as sharp pictures.
+const RTL = /^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u
+const drawable = (text: string, fonts: Fonts) => [...text].every((c) => SYMBOLS[c] || /\s/.test(c) || fonts.has.has(c.codePointAt(0)!))
+function tokens(text: string): string[] {
+  if (!UNSPACED.test(text)) return text.split(/(?<=\s)/)
+  const out: string[] = []
+  // Punctuation stays with the word before it, so no line starts with a full stop.
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)) { if (out.length && /^[\p{P}\s\p{M}]+$/u.test(segment) && !/^[(（「『“]/.test(segment)) out[out.length - 1] += segment; else out.push(segment) }
+  return out
+}
+function pictureRows(text: string, width: number, size: number, bold: boolean, fonts: Fonts): Row[] {
+  if (typeof document === 'undefined') throw new Error('This paper uses letters that the PDF export cannot show. Use Print instead, then choose "Save as PDF".')
+  const S = 4, rtl = RTL.test(text), high = size * 1.75, face = `${bold ? 'bold ' : ''}${size * S}px 'STIX Two Text', 'Noto Serif', serif`
+  const measure = document.createElement('canvas').getContext('2d')!; measure.font = face
+  const lines: string[] = []; let now = ''
+  for (const t of tokens(text)) { if (now && measure.measureText((now + t).trimEnd()).width > width * S) { lines.push(now); now = t } else now += t }
+  if (now) lines.push(now)
+  return lines.map((l) => {
+    const words = l.trim(), wide = Math.min(width, measure.measureText(words).width / S + 4)
+    const canvas = document.createElement('canvas'); canvas.width = Math.ceil(wide * S); canvas.height = Math.ceil(high * S)
+    const c = canvas.getContext('2d')!; c.font = face; c.direction = rtl ? 'rtl' : 'ltr'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText(words, S, high * 0.68 * S, (wide - 2) * S)
+    const slot = fonts.image(canvas.toDataURL('image/png'))
+    // Long right-to-left lines start at the right-hand side. Short ones stay beside their label.
+    const shift = rtl && (lines.length > 1 || wide > width * 0.55) ? width - wide : 0
+    return { height: high, draw: (page, x, y) => { if (slot.it) page.drawImage(slot.it, { x: x + shift - 1, y: y - high + size * 0.1, width: wide, height: high }) } }
+  })
+}
 
 /** Breaks text with maths into lines that fit the width. */
 function textRows(source: string, width: number, size: number, fonts: Fonts, font = fonts.regular): Row[] {
@@ -152,6 +183,7 @@ function textRows(source: string, width: number, size: number, fonts: Fonts, fon
     paragraphs.forEach((para, i) => {
       if (i || rows.length) rows.push({ height: 5, draw: () => {} })
       for (const hard of para.trim().split('\n')) {
+        if (!/\$[^$]+\$/.test(hard) && !drawable(real(hard), fonts)) { rows.push(...pictureRows(real(hard), width, size, font === fonts.bold, fonts)); continue }
         // An atom is a run with no spaces in it, so "$x$," never breaks before the comma.
         const atoms: Piece[][] = [[]]
         for (const bit of hard.split(/(\$[^$]+\$)/g)) {
@@ -186,7 +218,9 @@ export async function paperPdf(paper: PrintPaper, mode: PrintMode, files: { regu
   const pdf = await PDFDocument.create()
   pdf.registerFontkit(fontkit)
   const [regular, bold, code] = await Promise.all([pdf.embedFont(files.regular, { subset: true }), pdf.embedFont(files.bold, { subset: true }), pdf.embedFont(StandardFonts.Courier)])
-  const fonts: Fonts = { regular, bold, code, has: new Set(regular.getCharacterSet()) }
+  const jobs: Promise<unknown>[] = []
+  const image = (png: string) => { const slot: { it?: PDFImage } = {}; jobs.push(pdf.embedPng(png).then((it) => { slot.it = it })); return slot }
+  const fonts: Fonts = { regular, bold, code, has: new Set(regular.getCharacterSet()), image }
   const heading = mode === 'scheme' ? `${paper.title}: mark scheme` : paper.title
   pdf.setTitle(heading); pdf.setAuthor('Artemis'); pdf.setCreator('Artemis')
   const text = (s: string, width: number, size = SIZE, font = regular) => textRows(s, width, size, fonts, font)
@@ -195,7 +229,9 @@ export async function paperPdf(paper: PrintPaper, mode: PrintMode, files: { regu
   const newPage = () => { page = pdf.addPage([W, H]); y = H - TOP }
   const put = (rows: Row[], x: number) => { for (const r of rows) { if (y - r.height < BOTTOM) newPage(); r.draw(page, x, y); y -= r.height } }
 
-  put(text(heading, W - LEFT - RIGHT, 20, bold), LEFT); y -= 4
+  const title = text(heading, W - LEFT - RIGHT, 20, bold)
+  await Promise.all(jobs)
+  put(title, LEFT); y -= 4
   put(text(`${paper.subtitle}. ${paper.total_marks} marks. ${paper.duration_min} minutes.`, W - LEFT - RIGHT), LEFT); y -= 12
   if (mode === 'paper') {
     let x = LEFT
@@ -209,7 +245,7 @@ export async function paperPdf(paper: PrintPaper, mode: PrintMode, files: { regu
   }
   page.drawLine({ start: { x: LEFT, y }, end: { x: W - RIGHT, y }, thickness: 1.2, color: INK }); y -= 14
 
-  paper.items.forEach((item, index) => {
+  for (const [index, item] of paper.items.entries()) {
     const rows: Row[] = []
     if (mode === 'paper') {
       rows.push(...text(item.stem, inner))
@@ -226,6 +262,7 @@ export async function paperPdf(paper: PrintPaper, mode: PrintMode, files: { regu
       if (item.type === 'written' && a.model) rows.push(space(3), ...text('Model answer', inner, SIZE, bold), ...text(a.model, inner), space(3))
       if (item.steps.length) { rows.push(space(3), ...text('Steps', inner, SIZE, bold)); item.steps.forEach((s, i) => rows.push(...indent(text(s, inner - 18), 18, (p, x, top) => p.drawText(`${i + 1}`, { x, y: top - SIZE * 0.95, size: SIZE, font: regular })), space(2))) }
     }
+    await Promise.all(jobs)
     const height = rows.reduce((n, r) => n + r.height, 0)
     const room = H - TOP - BOTTOM
     if (y - height < BOTTOM && (height <= room || y < BOTTOM + 130)) newPage()
@@ -241,7 +278,7 @@ export async function paperPdf(paper: PrintPaper, mode: PrintMode, files: { regu
     page.drawText(label, { x: W - RIGHT - bold.widthOfTextAtSize(label, SIZE), y: Math.min(y + 4, top - SIZE * 0.95), size: SIZE, font: bold })
     y -= 12
     if (index < paper.items.length - 1 && y > BOTTOM + 30) { page.drawLine({ start: { x: LEFT, y }, end: { x: W - RIGHT, y }, thickness: 0.5, color: GREY }); y -= 14 } else y -= 8
-  })
+  }
   const pages = pdf.getPages()
   pages.forEach((p, i) => {
     const right = `Page ${i + 1} of ${pages.length}`
